@@ -69,6 +69,19 @@ def main():
         ('off', 'auth.password_policy.enforce_password_strength'),
     )
     if email and not os.environ.get('_TURNKEY_RECONFIGURE'):
+        # Replace only the exact placeholder configuration made during the
+        # unattended first boot, while the admin address is still its seed.
+        m.execute(
+            'UPDATE orangehrm.ohrm_email_configuration c '
+            'JOIN orangehrm.ohrm_user u ON u.user_name="admin" '
+            'JOIN orangehrm.hs_hr_employee e ON e.emp_number=u.emp_number '
+            'SET c.sent_as=%s, e.emp_work_email=%s '
+            'WHERE c.sent_as="admin@example.com" AND c.mail_type="smtp" '
+            'AND c.smtp_host="127.0.0.1" AND c.smtp_port=25 '
+            'AND c.smtp_auth_type="none" AND c.smtp_security_type="none" '
+            'AND c.smtp_username IS NULL AND c.smtp_password IS NULL '
+            'AND e.emp_work_email="admin@example.com";',
+            (email, email))
         m.execute(
             'UPDATE orangehrm.hs_hr_employee SET emp_work_email=%s '
             'WHERE emp_number=(SELECT emp_number FROM orangehrm.ohrm_user WHERE user_name="admin") '
