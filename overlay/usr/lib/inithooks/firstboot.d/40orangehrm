@@ -4,5 +4,5 @@
 . /etc/default/inithooks
 
 [ -e $INITHOOKS_CONF ] && . $INITHOOKS_CONF
-$INITHOOKS_PATH/bin/orangehrm.py --pass="$APP_PASS"
+$INITHOOKS_PATH/bin/orangehrm.py --pass="$APP_PASS" --email="$APP_EMAIL"
 

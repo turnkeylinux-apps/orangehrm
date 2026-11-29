@@ -1,3 +1,10 @@
+turnkey-orangehrm-19.1 (1) turnkey; urgency=medium
+
+  * Configure the administrator's recovery address and connect OrangeHRM
+    email to local Postfix during first setup.
+
+ -- TurnKey Linux Developers <admin@turnkeylinux.org>  Sun, 29 Nov 2026 00:00:00 +0000
+
 turnkey-orangehrm-19.0.3 (1) turnkey; urgency=medium
 
   * Highlights:

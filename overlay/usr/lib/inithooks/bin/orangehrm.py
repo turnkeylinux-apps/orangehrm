@@ -3,14 +3,17 @@
 
 Option:
     --pass=     unless provided, will ask interactively
+    --email=    administrator work and sender address
 
 """
 
 import sys
 import getopt
 import hashlib
+import os
 
 from libinithooks.dialog_wrapper import Dialog
+from libinithooks.onboarding import valid_email
 from mysqlconf import MySQL
 
 def usage(s=None):
@@ -23,16 +26,22 @@ def usage(s=None):
 def main():
     try:
         opts, args = getopt.gnu_getopt(sys.argv[1:], "h",
-                                       ['help', 'pass='])
+                                       ['help', 'pass=', 'email='])
     except getopt.GetoptError as e:
         usage(e)
 
     password = ""
+    email = ""
     for opt, val in opts:
         if opt in ('-h', '--help'):
             usage()
         elif opt == '--pass':
             password = val
+        elif opt == '--email':
+            email = val
+
+    if email and (len(email) > 50 or not valid_email(email)):
+        usage('email is not valid')
 
     if not password:
         d = Dialog('TurnKey Linux - First boot configuration')
@@ -40,6 +49,16 @@ def main():
             "OrangeHRM Password",
             "Enter new password for the OrangeHRM 'admin' account.",
             min_complexity=4)
+
+    if not email and sys.stdin.isatty() and not os.environ.get('_TURNKEY_RECONFIGURE'):
+        d = Dialog('TurnKey Linux - First boot configuration')
+        while True:
+            email = d.get_email(
+                'OrangeHRM administrator email',
+                'Enter the administrator work email for password recovery and app email.')
+            if len(email) <= 50 and valid_email(email):
+                break
+            d.error('Enter a valid email address of at most 50 characters.')
 
     hash = hashlib.md5(password.encode('utf8')).hexdigest()
 
@@ -49,6 +68,18 @@ def main():
         'UPDATE orangehrm.hs_hr_config SET value=%s WHERE name=%s;',
         ('off', 'auth.password_policy.enforce_password_strength'),
     )
+    if email and not os.environ.get('_TURNKEY_RECONFIGURE'):
+        m.execute(
+            'UPDATE orangehrm.hs_hr_employee SET emp_work_email=%s '
+            'WHERE emp_number=(SELECT emp_number FROM orangehrm.ohrm_user WHERE user_name="admin") '
+            'AND (emp_work_email IS NULL OR emp_work_email="" OR emp_work_email="admin@example.com");',
+            (email,))
+        m.execute(
+            'INSERT INTO orangehrm.ohrm_email_configuration '
+            '(mail_type, sent_as, smtp_host, smtp_port, smtp_auth_type, smtp_security_type) '
+            'SELECT "smtp", %s, "127.0.0.1", 25, "none", "none" '
+            'WHERE NOT EXISTS (SELECT 1 FROM orangehrm.ohrm_email_configuration);',
+            (email,))
 
 
 if __name__ == "__main__":
